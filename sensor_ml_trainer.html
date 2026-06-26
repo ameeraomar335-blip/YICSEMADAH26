@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sensor ML Trainer — Teach a Model to Read Your Sensors</title>
+<style>
+  :root{
+    --navy:#1B2A4A; --teal:#0D9488; --teal-d:#0B7268; --orange:#EA580C;
+    --purple:#6D28D9; --ink:#1E293B; --slate:#64748B; --line:#E2E8F0;
+    --bg:#F4F7F9; --card:#FFFFFF; --safe:#0D9488; --warn:#EA580C; --bad:#DC2626;
+    --teal-lt:#CCFBF1; --orange-lt:#FFEDD5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.5;
+    padding:0 0 60px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+
+  /* Header */
+  header{
+    background:var(--navy); color:#fff; padding:34px 0 30px; margin-bottom:28px;
+    border-bottom:5px solid var(--teal);
+  }
+  header .eyebrow{color:var(--teal-lt);font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+  header h1{font-size:30px;font-weight:800;font-family:Georgia,serif;margin-bottom:8px}
+  header p{color:#CBD5E1;font-size:15px;max-width:680px}
+
+  /* Steps ribbon */
+  .steps{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+  .stepchip{background:rgba(13,148,136,.22);color:#fff;border:1px solid rgba(204,251,241,.3);
+    border-radius:20px;padding:5px 13px;font-size:12.5px;font-weight:600}
+  .stepchip b{color:var(--teal-lt)}
+
+  /* Layout */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;
+    box-shadow:0 1px 3px rgba(15,23,42,.05)}
+  .card h2{font-size:18px;font-weight:800;color:var(--navy);margin-bottom:4px;display:flex;align-items:center;gap:9px}
+  .card .sub{font-size:13px;color:var(--slate);margin-bottom:16px}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;
+    background:var(--teal);color:#fff;font-size:14px;font-weight:800;flex-shrink:0}
+
+  /* Scenario tabs */
+  .scenarios{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+  .scenario{flex:1;min-width:150px;border:2px solid var(--line);background:#fff;border-radius:11px;
+    padding:13px 15px;cursor:pointer;transition:all .15s;text-align:left}
+  .scenario:hover{border-color:var(--teal)}
+  .scenario.active{border-color:var(--teal);background:var(--teal-lt)}
+  .scenario .st{font-weight:800;color:var(--navy);font-size:14.5px;margin-bottom:2px}
+  .scenario .sd{font-size:12px;color:var(--slate)}
+
+  /* Inputs */
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:5px}
+  .field .hint{font-weight:400;color:var(--slate);font-size:11.5px}
+  .row{display:flex;gap:10px;align-items:flex-end}
+  .row .field{flex:1;margin-bottom:0}
+  input[type=number],select{width:100%;padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;
+    font-size:14px;font-family:inherit;color:var(--ink);background:#fff}
+  input[type=number]:focus,select:focus{outline:none;border-color:var(--teal)}
+
+  /* Slider value bubble */
+  .slider-row{display:flex;align-items:center;gap:12px}
+  input[type=range]{flex:1;accent-color:var(--teal)}
+  .slider-val{min-width:54px;text-align:center;font-weight:800;color:var(--teal-d);font-size:15px;
+    background:var(--teal-lt);border-radius:7px;padding:3px 0}
+
+  /* Buttons */
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:9px;font-weight:700;transition:all .15s}
+  .btn{background:var(--teal);color:#fff;padding:11px 18px;font-size:14px}
+  .btn:hover{background:var(--teal-d)}
+  .btn-label{padding:9px 14px;font-size:13px;color:#fff}
+  .btn-ghost{background:#fff;color:var(--navy);border:1.5px solid var(--line);padding:9px 14px;font-size:13px}
+  .btn-ghost:hover{border-color:var(--teal)}
+  .btn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:6px}
+
+  .label-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+
+  /* Data table */
+  .data-wrap{max-height:230px;overflow-y:auto;border:1px solid var(--line);border-radius:9px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{position:sticky;top:0;background:var(--navy);color:#fff;font-size:11px;text-transform:uppercase;
+    letter-spacing:.5px;padding:8px 10px;text-align:left}
+  td{padding:7px 10px;border-bottom:1px solid var(--line)}
+  tr:last-child td{border-bottom:none}
+  .pill{display:inline-block;padding:2px 9px;border-radius:11px;font-size:11px;font-weight:800;color:#fff}
+  .del{color:var(--slate);cursor:pointer;font-weight:700;font-size:15px;border:none;background:none}
+  .del:hover{color:var(--bad)}
+  .empty{padding:26px;text-align:center;color:var(--slate);font-size:13px}
+
+  .counts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .countchip{font-size:12px;font-weight:700;padding:4px 11px;border-radius:8px;background:var(--bg);color:var(--navy)}
+
+  /* Result */
+  .result{margin-top:14px;border-radius:12px;padding:20px;text-align:center;display:none}
+  .result.show{display:block;animation:pop .25s ease}
+  @keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+  .result .verdict{font-size:26px;font-weight:800;margin-bottom:5px}
+  .result .conf{font-size:14px;opacity:.92}
+  .result .bar{height:9px;background:rgba(255,255,255,.35);border-radius:5px;margin-top:12px;overflow:hidden}
+  .result .bar > div{height:100%;background:#fff;border-radius:5px;transition:width .4s}
+  .result .why{font-size:12.5px;margin-top:12px;opacity:.92;background:rgba(255,255,255,.18);
+    border-radius:8px;padding:9px 12px;text-align:left}
+
+  /* Accuracy banner */
+  .acc{display:none;margin-top:14px;background:var(--navy);color:#fff;border-radius:12px;padding:16px 20px}
+  .acc.show{display:block}
+  .acc .big{font-size:30px;font-weight:800;font-family:Georgia,serif}
+  .acc .lbl{font-size:12px;color:var(--teal-lt);text-transform:uppercase;letter-spacing:1px;font-weight:700}
+  .acc .note{font-size:12.5px;color:#CBD5E1;margin-top:6px}
+
+  /* Concept callout */
+  .concept{background:var(--orange-lt);border-left:5px solid var(--orange);border-radius:9px;
+    padding:13px 16px;margin-top:18px;font-size:13px;color:#7C2D12}
+  .concept b{color:var(--orange)}
+
+  .footer-note{text-align:center;color:var(--slate);font-size:12.5px;margin-top:30px}
+
+  .divider-label{font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;
+    color:var(--slate);margin:22px 0 10px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="eyebrow">YIC Semadah Mentoring 2026 · Machine Learning Day</div>
+    <h1>Sensor ML Trainer</h1>
+    <p>Teach a model to read your sensor data — just like Teachable Machine, but for numbers instead of photos. Collect readings, label them, train, then test on something new.</p>
+    <div class="steps">
+      <span class="stepchip"><b>1.</b> Pick your project</span>
+      <span class="stepchip"><b>2.</b> Add labelled readings</span>
+      <span class="stepchip"><b>3.</b> Train</span>
+      <span class="stepchip"><b>4.</b> Test a new reading</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- SCENARIO PICKER -->
+  <div class="divider-label">Step 1 — Pick your project</div>
+  <div class="scenarios" id="scenarios"></div>
+
+  <div class="grid">
+
+    <!-- LEFT: DATA COLLECTION -->
+    <div>
+      <div class="card">
+        <h2><span class="num">2</span> Add labelled readings</h2>
+        <div class="sub" id="collectSub">Enter a sensor reading, choose what it is, and add it to your training data.</div>
+
+        <div id="inputFields"></div>
+
+        <div class="field" style="margin-top:6px">
+          <label>What is this reading? <span class="hint">(this is the label the model learns)</span></label>
+          <div class="label-btns" id="labelBtns"></div>
+        </div>
+
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn-ghost" id="loadSample">⚡ Load example dataset</button>
+          <button class="btn-ghost" id="clearData">Clear all</button>
+        </div>
+
+        <div class="counts" id="counts"></div>
+
+        <div class="data-wrap">
+          <table id="dataTable">
+            <thead id="dataHead"></thead>
+            <tbody id="dataBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: TRAIN + TEST -->
+    <div>
+      <div class="card">
+        <h2><span class="num">3</span> Train, then test</h2>
+        <div class="sub">Once you have a few of each label, train the model. Then enter a NEW reading it has never seen and watch it predict.</div>
+
+        <button class="btn" id="trainBtn" style="width:100%;padding:13px;font-size:15px">🧠 Train the model</button>
+
+        <div class="acc" id="accBox">
+          <div class="lbl">Training accuracy</div>
+          <div class="big" id="accVal">—</div>
+          <div class="note" id="accNote"></div>
+        </div>
+
+        <div id="testSection" style="display:none">
+          <div class="divider-label" style="margin-top:22px">Step 4 — Test a new reading</div>
+          <div id="testFields"></div>
+          <button class="btn" id="predictBtn" style="width:100%;margin-top:6px">🔍 What does the model say?</button>
+
+          <div class="result" id="result">
+            <div class="verdict" id="verdict"></div>
+            <div class="conf" id="conf"></div>
+            <div class="bar"><div id="confBar"></div></div>
+            <div class="why" id="why"></div>
+          </div>
+        </div>
+
+        <div class="concept">
+          <b>What's happening?</b> The model compares your new reading to all the labelled readings it learned from, and picks the label of the most similar ones. This is real machine learning — the same idea as Teachable Machine, working on numbers instead of pixels.
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer-note">
+    Sensor ML Trainer · Built for YIC Semadah Mentoring · Works offline, no internet needed once loaded.
+  </div>
+
+</div>
+
+<script>
+// ============================================================================
+//  SCENARIOS — each maps to a real student project
+// ============================================================================
+const SCENARIOS = {
+  hydro: {
+    name:"HydroSense",
+    desc:"Water quality",
+    features:[
+      {key:"ph", label:"pH level", hint:"0–14 (7 is neutral)", min:0, max:14, step:0.1, def:7},
+      {key:"turb", label:"Turbidity", hint:"cloudiness, 0 clear – 100 murky", min:0, max:100, step:1, def:20},
+    ],
+    labels:[
+      {name:"Safe", color:"#0D9488"},
+      {name:"Unsafe", color:"#EA580C"},
+      {name:"Polluted", color:"#DC2626"},
+    ],
+    sample:[
+      [7.0,12,"Safe"],[6.9,18,"Safe"],[7.2,10,"Safe"],[7.1,22,"Safe"],[6.8,15,"Safe"],[7.3,9,"Safe"],
+      [6.2,45,"Unsafe"],[8.4,40,"Unsafe"],[6.0,52,"Unsafe"],[8.6,48,"Unsafe"],[6.4,38,"Unsafe"],
+      [4.2,82,"Polluted"],[3.9,90,"Polluted"],[9.4,85,"Polluted"],[4.0,78,"Polluted"],[3.5,95,"Polluted"],
+    ],
+  },
+  metra: {
+    name:"METRA",
+    desc:"Methane / gas",
+    features:[
+      {key:"ppm", label:"Gas level", hint:"methane in ppm, 0–1000", min:0, max:1000, step:10, def:100},
+      {key:"temp", label:"Temperature", hint:"°C of the area", min:0, max:80, step:1, def:30},
+    ],
+    labels:[
+      {name:"Normal", color:"#0D9488"},
+      {name:"High", color:"#EA580C"},
+      {name:"Leak", color:"#DC2626"},
+    ],
+    sample:[
+      [80,28,"Normal"],[120,30,"Normal"],[60,27,"Normal"],[150,32,"Normal"],[100,29,"Normal"],[90,31,"Normal"],
+      [380,38,"High"],[420,40,"High"],[350,36,"High"],[460,42,"High"],[400,39,"High"],
+      [780,55,"Leak"],[850,60,"Leak"],[920,58,"Leak"],[800,52,"Leak"],[890,63,"Leak"],
+    ],
+  },
+  custom: {
+    name:"Your own project",
+    desc:"Two sensors, your labels",
+    features:[
+      {key:"s1", label:"Sensor value 1", hint:"any number", min:0, max:100, step:1, def:50},
+      {key:"s2", label:"Sensor value 2", hint:"any number", min:0, max:100, step:1, def:50},
+    ],
+    labels:[
+      {name:"Class A", color:"#0D9488"},
+      {name:"Class B", color:"#EA580C"},
+      {name:"Class C", color:"#6D28D9"},
+    ],
+    sample:[],
+  },
+};
+
+let current = "hydro";
+let data = [];          // {vals:[...], label:""}
+let trained = false;
+let selectedLabel = null;
+
+// ============================================================================
+//  RENDER SCENARIO PICKER
+// ============================================================================
+function renderScenarios(){
+  const box = document.getElementById("scenarios");
+  box.innerHTML = "";
+  Object.entries(SCENARIOS).forEach(([key,s])=>{
+    const el = document.createElement("div");
+    el.className = "scenario" + (key===current?" active":"");
+    el.innerHTML = `<div class="st">${s.name}</div><div class="sd">${s.desc}</div>`;
+    el.onclick = ()=>{ current=key; data=[]; trained=false; selectedLabel=null;
+      renderAll(); };
+    box.appendChild(el);
+  });
+}
+
+// ============================================================================
+//  RENDER INPUT FIELDS (sliders for each feature)
+// ============================================================================
+function renderInputs(){
+  const s = SCENARIOS[current];
+  const box = document.getElementById("inputFields");
+  box.innerHTML = "";
+  s.features.forEach(f=>{
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.innerHTML = `
+      <label>${f.label} <span class="hint">— ${f.hint}</span></label>
+      <div class="slider-row">
+        <input type="range" id="in_${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.def}">
+        <span class="slider-val" id="val_${f.key}">${f.def}</span>
+      </div>`;
+    box.appendChild(wrap);
+  });
+  s.features.forEach(f=>{
+    const sl = document.getElementById("in_"+f.key);
+    const lbl = document.getElementById("val_"+f.key);
+    sl.oninput = ()=> lbl.textContent = sl.value;
+  });
+}
+
+// ============================================================================
+//  RENDER LABEL BUTTONS
+// ============================================================================
+function renderLabelBtns(){
+  const s = SCENARIOS[current];
+  const box = document.getElementById("labelBtns");
+  box.innerHTML = "";
+  s.labels.forEach(l=>{
+    const b = document.createElement("button");
+    b.className = "btn-label";
+    b.style.background = l.color;
+    b.style.opacity = (selectedLabel===l.name)?"1":"0.55";
+    b.textContent = "+ " + l.name;
+    b.onclick = ()=>{
+      selectedLabel = l.name;
+      addReading(l.name);
+      renderLabelBtns();
+    };
+    box.appendChild(b);
+  });
+}
+
+// ============================================================================
+//  ADD A READING
+// ============================================================================
+function addReading(label){
+  const s = SCENARIOS[current];
+  const vals = s.features.map(f=> parseFloat(document.getElementById("in_"+f.key).value));
+  data.push({vals, label});
+  trained = false;
+  hideResult();
+  renderTable();
+  renderCounts();
+}
+
+// ============================================================================
+//  RENDER DATA TABLE
+// ============================================================================
+function renderTable(){
+  const s = SCENARIOS[current];
+  document.getElementById("dataHead").innerHTML =
+    "<tr>" + s.features.map(f=>`<th>${f.label}</th>`).join("") +
+    "<th>Label</th><th></th></tr>";
+  const body = document.getElementById("dataBody");
+  if(data.length===0){
+    body.innerHTML = `<tr><td colspan="${s.features.length+2}"><div class="empty">No readings yet. Add some above, or load the example dataset.</div></td></tr>`;
+    return;
+  }
+  body.innerHTML = data.map((d,i)=>{
+    const col = s.labels.find(l=>l.name===d.label)?.color || "#64748B";
+    return "<tr>" +
+      d.vals.map(v=>`<td>${v}</td>`).join("") +
+      `<td><span class="pill" style="background:${col}">${d.label}</span></td>` +
+      `<td><button class="del" onclick="removeRow(${i})">×</button></td></tr>`;
+  }).join("");
+}
+function removeRow(i){ data.splice(i,1); trained=false; hideResult(); renderTable(); renderCounts(); }
+
+// ============================================================================
+//  RENDER COUNTS
+// ============================================================================
+function renderCounts(){
+  const s = SCENARIOS[current];
+  const box = document.getElementById("counts");
+  box.innerHTML = s.labels.map(l=>{
+    const n = data.filter(d=>d.label===l.name).length;
+    return `<span class="countchip" style="border-left:4px solid ${l.color}">${l.name}: ${n}</span>`;
+  }).join("");
+}
+
+// ============================================================================
+//  TRAIN  (k-Nearest Neighbours — simple, transparent, real ML)
+//  We "train" by validating with leave-one-out so students see real accuracy.
+// ============================================================================
+function normalize(vals, ranges){
+  return vals.map((v,i)=> (v - ranges[i].min) / (ranges[i].max - ranges[i].min));
+}
+function dist(a,b){
+  return Math.sqrt(a.reduce((s,v,i)=> s + (v-b[i])**2, 0));
+}
+function knnPredict(testVals, trainSet, ranges, k=3){
+  const tn = normalize(testVals, ranges);
+  const scored = trainSet.map(d=>({
+    label:d.label,
+    dist: dist(tn, normalize(d.vals, ranges))
+  })).sort((a,b)=> a.dist-b.dist);
+  const top = scored.slice(0, Math.min(k, scored.length));
+  // vote
+  const votes = {};
+  top.forEach(t=> votes[t.label] = (votes[t.label]||0)+1);
+  let best=null, bestN=-1;
+  Object.entries(votes).forEach(([l,n])=>{ if(n>bestN){bestN=n;best=l;} });
+  const confidence = bestN / top.length;
+  return {label:best, confidence, neighbours:top};
+}
+
+document.getElementById("trainBtn").onclick = ()=>{
+  const s = SCENARIOS[current];
+  const labelsUsed = [...new Set(data.map(d=>d.label))];
+  if(data.length < 6 || labelsUsed.length < 2){
+    alert("Add at least 6 readings, with at least 2 different labels, before training.\n\nRemember the THREE RULES: Enough · Variety · Balance.");
+    return;
+  }
+  // leave-one-out accuracy
+  let correct = 0;
+  data.forEach((d,i)=>{
+    const others = data.filter((_,j)=>j!==i);
+    const pred = knnPredict(d.vals, others, s.features);
+    if(pred.label === d.label) correct++;
+  });
+  const acc = Math.round(100 * correct / data.length);
+  trained = true;
+
+  const accBox = document.getElementById("accBox");
+  accBox.classList.add("show");
+  document.getElementById("accVal").textContent = acc + "%";
+  let note;
+  if(acc>=90) note="Excellent — your labelled groups are clearly separated. Ready to test.";
+  else if(acc>=75) note="Good. Some readings overlap between labels. Add more, or check the three rules.";
+  else note="Low. Your labels overlap a lot. More data and more variety will help — check Enough · Variety · Balance.";
+  document.getElementById("accNote").textContent =
+    `The model correctly classified ${correct} of ${data.length} readings it learned from. ${note}`;
+
+  // reveal test section
+  buildTestFields();
+  document.getElementById("testSection").style.display = "block";
+};
+
+// ============================================================================
+//  TEST FIELDS
+// ============================================================================
+function buildTestFields(){
+  const s = SCENARIOS[current];
+  const box = document.getElementById("testFields");
+  box.innerHTML = "";
+  s.features.forEach(f=>{
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    wrap.innerHTML = `
+      <label>${f.label}</label>
+      <div class="slider-row">
+        <input type="range" id="test_${f.key}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.def}">
+        <span class="slider-val" id="testval_${f.key}">${f.def}</span>
+      </div>`;
+    box.appendChild(wrap);
+  });
+  s.features.forEach(f=>{
+    const sl = document.getElementById("test_"+f.key);
+    const lbl = document.getElementById("testval_"+f.key);
+    sl.oninput = ()=> lbl.textContent = sl.value;
+  });
+}
+
+document.getElementById("predictBtn").onclick = ()=>{
+  const s = SCENARIOS[current];
+  const testVals = s.features.map(f=> parseFloat(document.getElementById("test_"+f.key).value));
+  const pred = knnPredict(testVals, data, s.features);
+  const col = s.labels.find(l=>l.name===pred.label)?.color || "#64748B";
+
+  const res = document.getElementById("result");
+  res.style.background = col;
+  res.style.color = "#fff";
+  res.classList.add("show");
+  document.getElementById("verdict").textContent = pred.label;
+  const pct = Math.round(pred.confidence*100);
+  document.getElementById("conf").textContent = pct + "% confident";
+  document.getElementById("confBar").style.width = pct + "%";
+
+  // explain — show nearest neighbours
+  const nb = pred.neighbours.map(n=>n.label);
+  const counts = {};
+  nb.forEach(l=> counts[l]=(counts[l]||0)+1);
+  const breakdown = Object.entries(counts).map(([l,n])=>`${n} × ${l}`).join(", ");
+  document.getElementById("why").innerHTML =
+    `<b>Why?</b> The model looked at the 3 most similar readings it learned from. They were: ${breakdown}. The most common label wins.`;
+};
+
+// ============================================================================
+//  LOAD SAMPLE / CLEAR
+// ============================================================================
+document.getElementById("loadSample").onclick = ()=>{
+  const s = SCENARIOS[current];
+  if(s.sample.length===0){
+    alert("The 'Your own project' mode is for entering your own data.\n\nTry HydroSense or METRA to load an example dataset.");
+    return;
+  }
+  data = s.sample.map(row=>({
+    vals: row.slice(0, s.features.length),
+    label: row[row.length-1]
+  }));
+  trained=false; hideResult();
+  document.getElementById("accBox").classList.remove("show");
+  document.getElementById("testSection").style.display="none";
+  renderTable(); renderCounts();
+};
+document.getElementById("clearData").onclick = ()=>{
+  data=[]; trained=false; hideResult();
+  document.getElementById("accBox").classList.remove("show");
+  document.getElementById("testSection").style.display="none";
+  renderTable(); renderCounts();
+};
+function hideResult(){ document.getElementById("result").classList.remove("show"); }
+
+// ============================================================================
+//  COLLECT SUB TEXT
+// ============================================================================
+function updateSub(){
+  const s = SCENARIOS[current];
+  const names = s.labels.map(l=>l.name).join(" / ");
+  document.getElementById("collectSub").textContent =
+    `Move the sliders to a reading, then tap a label (${names}) to add it to your training data.`;
+}
+
+// ============================================================================
+//  RENDER ALL
+// ============================================================================
+function renderAll(){
+  renderScenarios();
+  renderInputs();
+  renderLabelBtns();
+  renderTable();
+  renderCounts();
+  updateSub();
+  document.getElementById("accBox").classList.remove("show");
+  document.getElementById("testSection").style.display="none";
+  hideResult();
+}
+
+renderAll();
+</script>
+</body>
+</html>
